@@ -12,18 +12,9 @@ spec:
       labels:
         app: ping-pong
     spec:
-      securityContext:
-        fsGroup: 1000
-      volumes:
-        - name: shared-data
-          persistentVolumeClaim:
-            claimName: shared-data-claim
       containers:
         - name: ping-pong
-          image: ping-pong:1.11
+          image: ping-pong:2.1
           imagePullPolicy: Never
           ports:
             - containerPort: 3000
-          volumeMounts:
-            - name: shared-data
-              mountPath: /usr/src/app/files

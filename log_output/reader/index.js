@@ -3,33 +3,39 @@ const fs = require('fs')
 
 const PORT = process.env.PORT || 3000
 const logsPath = '/usr/src/app/files/output.txt'
-const pingPongsPath = '/usr/src/app/files/ping-pongs.txt'
+const pingPongUrl = process.env.PING_PONG_URL || 'http://ping-pong-svc:2346/pings'
 
-http.createServer((req, res) => {
-  if (req.method === 'GET' && req.url === '/') {
+async function getPingPongs() {
+  const response = await fetch(pingPongUrl)
+  if (!response.ok) {
+    throw new Error(`Ping-pong returned HTTP ${response.status}`)
+  }
+
+  const value = (await response.text()).trim()
+  if (!/^\d+$/.test(value)) {
+    throw new Error(`Invalid ping-pong counter: ${value}`)
+  }
+
+  return value
+}
+
+http.createServer(async (req, res) => {
+  if (req.method === 'GET' && (req.url === '/' || req.url === '/log-output')) {
     try {
       const logs = fs.readFileSync(logsPath, 'utf8').trimEnd()
-
-      let pingPongs = 0
-      try {
-        const savedCounter = Number.parseInt(fs.readFileSync(pingPongsPath, 'utf8'), 10)
-        if (Number.isFinite(savedCounter) && savedCounter >= 0) {
-          pingPongs = savedCounter
-        }
-      } catch (error) {
-        if (error.code !== 'ENOENT') throw error
-      }
-
+      const pingPongs = await getPingPongs()
       const output = `${logs}\nPing / Pongs: ${pingPongs}.\n`
+
       res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' })
       return res.end(output)
     } catch (error) {
+      console.error('Unable to get application data:', error.message)
       if (error.code === 'ENOENT') {
         res.writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8' })
         return res.end('Log file is not ready yet')
       }
-      res.writeHead(500)
-      return res.end('Unable to read shared data')
+      res.writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8' })
+      return res.end('Unable to retrieve ping-pong counter')
     }
   }
 
