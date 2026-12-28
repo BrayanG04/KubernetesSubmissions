@@ -16,8 +16,8 @@ spec:
     spec:
       containers:
         - name: ping-pong
-          image: ping-pong:2.7
-          imagePullPolicy: Never
+          image: europe-north1-docker.pkg.dev/kubernetes-519121/dwk-images/ping-pong:2.7
+          imagePullPolicy: IfNotPresent
           ports:
             - name: http
               containerPort: 3000
