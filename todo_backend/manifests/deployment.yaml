@@ -1,8 +1,8 @@
-apiVersion: apps/v1
+﻿apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: todo-backend
-  namespace: todo-project
+  namespace: project
 spec:
   replicas: 1
   selector:
@@ -19,3 +19,4 @@ spec:
           imagePullPolicy: Never
           ports:
             - containerPort: 3000
+

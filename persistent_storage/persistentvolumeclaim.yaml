@@ -1,8 +1,8 @@
-apiVersion: v1
+﻿apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: shared-data-claim
-  namespace: todo-project
+  namespace: project
 spec:
   storageClassName: shared-local-storage
   volumeName: shared-local-pv
@@ -11,3 +11,4 @@ spec:
   resources:
     requests:
       storage: 1Gi
+
