@@ -1,0 +1,9 @@
+# KubernetesSubmissions
+
+Exercises for the DevOps with Kubernetes course (University of Helsinki).
+
+## Exercises
+
+### Chapter 2
+
+- [1.1.](https://github.com/BrayanG04/KubernetesSubmissions/tree/1.1/log_output)
