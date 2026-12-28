@@ -15,11 +15,15 @@ spec:
     spec:
       containers:
         - name: todo-backend
-          image: todo-backend:2.6
+          image: todo-backend:2.8
           imagePullPolicy: Never
           envFrom:
             - configMapRef:
                 name: todo-backend-config
+            - configMapRef:
+                name: todo-postgres-config
+            - secretRef:
+                name: todo-postgres-secret
           ports:
             - name: http
               containerPort: 3000

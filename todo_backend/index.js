@@ -1,4 +1,5 @@
 const http = require('http')
+const { Pool } = require('pg')
 
 const PORT = Number(process.env.PORT)
 const TODO_PATH = process.env.TODO_PATH
@@ -11,12 +12,15 @@ for (const [name, value] of Object.entries({ PORT, TODO_PATH, MAX_TODO_LENGTH, M
     throw new Error(`Missing or invalid required configuration: ${name}`)
   }
 }
-let nextId = 4
-let todos = [
-  { id: 1, content: 'Learn Kubernetes basics' },
-  { id: 2, content: 'Deploy application to cluster' },
-  { id: 3, content: 'Configure persistent volumes' }
-]
+
+const pool = new Pool({
+  host: process.env.DB_HOST,
+  port: Number(process.env.DB_PORT || 5432),
+  database: process.env.DB_NAME,
+  user: process.env.DB_USER,
+  password: process.env.DB_PASSWORD,
+  connectionTimeoutMillis: 5000
+})
 
 function sendJson(res, statusCode, data) {
   res.writeHead(statusCode, {
@@ -31,7 +35,7 @@ function readRequestBody(req) {
     let body = ''
     req.on('data', chunk => {
       body += chunk
-      if (body.length > MAX_REQUEST_BODY_BYTES) {
+      if (Buffer.byteLength(body) > MAX_REQUEST_BODY_BYTES) {
         reject(new Error('Request body too large'))
         req.destroy()
       }
@@ -39,6 +43,34 @@ function readRequestBody(req) {
     req.on('end', () => resolve(body))
     req.on('error', reject)
   })
+}
+
+async function initializeDatabase() {
+  for (;;) {
+    try {
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS todos (
+          id SERIAL PRIMARY KEY,
+          content TEXT NOT NULL
+        )
+      `)
+      await pool.query(`
+        INSERT INTO todos (content)
+        SELECT seed.content
+        FROM (VALUES
+          ('Learn Kubernetes basics'),
+          ('Deploy application to cluster'),
+          ('Configure persistent volumes')
+        ) AS seed(content)
+        WHERE NOT EXISTS (SELECT 1 FROM todos)
+      `)
+      console.log('Connected to PostgreSQL and initialized todos table')
+      return
+    } catch (error) {
+      console.error('Database is not ready yet:', error.message)
+      await new Promise(resolve => setTimeout(resolve, 3000))
+    }
+  }
 }
 
 const server = http.createServer(async (req, res) => {
@@ -52,7 +84,13 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.url === TODO_PATH && req.method === 'GET') {
-    return sendJson(res, 200, todos)
+    try {
+      const result = await pool.query('SELECT id, content FROM todos ORDER BY id')
+      return sendJson(res, 200, result.rows)
+    } catch (error) {
+      console.error('Failed to fetch todos:', error)
+      return sendJson(res, 500, { error: 'Could not fetch todos' })
+    }
   }
 
   if (req.url === TODO_PATH && req.method === 'POST') {
@@ -61,18 +99,22 @@ const server = http.createServer(async (req, res) => {
       const data = JSON.parse(body)
       const content = typeof data.content === 'string' ? data.content.trim() : ''
 
-      if (!content) {
-        return sendJson(res, 400, { error: 'Todo content is required' })
-      }
+      if (!content) return sendJson(res, 400, { error: 'Todo content is required' })
       if (content.length > MAX_TODO_LENGTH) {
         return sendJson(res, 400, { error: `Todo must be at most ${MAX_TODO_LENGTH} characters` })
       }
 
-      const todo = { id: nextId++, content }
-      todos.push(todo)
-      return sendJson(res, 201, todo)
+      const result = await pool.query(
+        'INSERT INTO todos (content) VALUES ($1) RETURNING id, content',
+        [content]
+      )
+      return sendJson(res, 201, result.rows[0])
     } catch (error) {
-      return sendJson(res, 400, { error: 'Invalid JSON request body' })
+      if (error instanceof SyntaxError) {
+        return sendJson(res, 400, { error: 'Invalid JSON request body' })
+      }
+      console.error('Failed to save todo:', error)
+      return sendJson(res, 500, { error: 'Could not save todo' })
     }
   }
 
@@ -80,5 +122,13 @@ const server = http.createServer(async (req, res) => {
   res.end('Not found')
 })
 
-server.listen(PORT, () => console.log(`Todo backend started on port ${PORT}`))
-process.on('SIGTERM', () => server.close(() => process.exit(0)))
+initializeDatabase().then(() => {
+  server.listen(PORT, () => console.log(`Todo backend started on port ${PORT}`))
+})
+
+process.on('SIGTERM', () => {
+  server.close(async () => {
+    await pool.end()
+    process.exit(0)
+  })
+})
