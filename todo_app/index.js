@@ -207,24 +207,68 @@ const page = `<!DOCTYPE html>
     <h1>Todo App</h1>
     <img class="random-image" src="/image" alt="Random image from Lorem Picsum">
 
-    <form class="todo-form" onsubmit="return false">
+    <form class="todo-form" id="todo-form">
       <input
         class="todo-input"
+        id="todo-content"
         type="text"
         maxlength="140"
         placeholder="Enter a new todo (max 140 characters)"
         aria-label="New todo"
+        required
       >
-      <button class="send-button" type="button">Send</button>
+      <button class="send-button" type="submit">Send</button>
     </form>
 
+    <p id="todo-message" role="status" aria-live="polite"></p>
     <h2>Todos</h2>
-    <ul class="todo-list">
-      <li>Learn Kubernetes basics</li>
-      <li>Deploy application to cluster</li>
-      <li>Configure persistent volumes</li>
-    </ul>
+    <ul class="todo-list" id="todo-list"></ul>
     <footer>DevOps with Kubernetes 2026</footer>
+
+    <script>
+      const form = document.getElementById('todo-form')
+      const input = document.getElementById('todo-content')
+      const list = document.getElementById('todo-list')
+      const message = document.getElementById('todo-message')
+
+      function renderTodos(todos) {
+        list.replaceChildren()
+        for (const todo of todos) {
+          const item = document.createElement('li')
+          item.textContent = todo.content
+          list.appendChild(item)
+        }
+      }
+
+      async function loadTodos() {
+        const response = await fetch('/todos')
+        if (!response.ok) throw new Error('Could not load todos')
+        renderTodos(await response.json())
+      }
+
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault()
+        const content = input.value.trim()
+        if (!content || content.length > 140) return
+
+        message.textContent = ''
+        try {
+          const response = await fetch('/todos', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ content })
+          })
+          const result = await response.json()
+          if (!response.ok) throw new Error(result.error || 'Could not create todo')
+          input.value = ''
+          await loadTodos()
+        } catch (error) {
+          message.textContent = error.message
+        }
+      })
+
+      loadTodos().catch(error => { message.textContent = error.message })
+    </script>
   </body>
 </html>`
 
