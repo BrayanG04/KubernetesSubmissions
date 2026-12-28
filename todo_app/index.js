@@ -3,11 +3,23 @@ const https = require('https')
 const fs = require('fs')
 const path = require('path')
 
-const PORT = process.env.PORT || 3000
-const CACHE_DIR = '/usr/src/app/files/todo-image'
+const PORT = Number(process.env.PORT)
+const CACHE_DIR = process.env.IMAGE_CACHE_DIR
+const IMAGE_SOURCE_URL = process.env.IMAGE_SOURCE_URL
+const TODO_API_PATH = process.env.TODO_API_PATH
+const IMAGE_ROUTE = process.env.IMAGE_ROUTE
+const ROOT_ROUTE = process.env.ROOT_ROUTE
+const HEALTH_ROUTE = process.env.HEALTH_ROUTE
+const MAX_TODO_LENGTH = Number(process.env.MAX_TODO_LENGTH)
 const IMAGE_PATH = path.join(CACHE_DIR, 'current-image')
 const METADATA_PATH = path.join(CACHE_DIR, 'metadata.json')
-const CACHE_TTL_MS = 10 * 60 * 1000
+const CACHE_TTL_MS = Number(process.env.IMAGE_CACHE_TTL_MS)
+
+for (const [name, value] of Object.entries({ PORT, CACHE_DIR, IMAGE_SOURCE_URL, TODO_API_PATH, IMAGE_ROUTE, ROOT_ROUTE, HEALTH_ROUTE, MAX_TODO_LENGTH, CACHE_TTL_MS })) {
+  if (value === undefined || value === '' || (typeof value === 'number' && (!Number.isFinite(value) || value <= 0))) {
+    throw new Error(`Missing or invalid required configuration: ${name}`)
+  }
+}
 
 fs.mkdirSync(CACHE_DIR, { recursive: true })
 
@@ -77,7 +89,7 @@ async function saveNewImage() {
   if (refreshPromise) return refreshPromise
 
   refreshPromise = (async () => {
-    const image = await downloadImage('https://picsum.photos/1200')
+    const image = await downloadImage(IMAGE_SOURCE_URL)
     const temporaryImagePath = `${IMAGE_PATH}.tmp`
     fs.writeFileSync(temporaryImagePath, image)
     fs.renameSync(temporaryImagePath, IMAGE_PATH)
@@ -205,14 +217,14 @@ const page = `<!DOCTYPE html>
   </head>
   <body>
     <h1>Todo App</h1>
-    <img class="random-image" src="/image" alt="Random image from Lorem Picsum">
+    <img class="random-image" src="${IMAGE_ROUTE}" alt="Random image from Lorem Picsum">
 
     <form class="todo-form" id="todo-form">
       <input
         class="todo-input"
         id="todo-content"
         type="text"
-        maxlength="140"
+        maxlength="${MAX_TODO_LENGTH}"
         placeholder="Enter a new todo (max 140 characters)"
         aria-label="New todo"
         required
@@ -230,6 +242,8 @@ const page = `<!DOCTYPE html>
       const input = document.getElementById('todo-content')
       const list = document.getElementById('todo-list')
       const message = document.getElementById('todo-message')
+      const todoApiPath = ${JSON.stringify(TODO_API_PATH)}
+      const maxTodoLength = ${MAX_TODO_LENGTH}
 
       function renderTodos(todos) {
         list.replaceChildren()
@@ -241,7 +255,7 @@ const page = `<!DOCTYPE html>
       }
 
       async function loadTodos() {
-        const response = await fetch('/todos')
+        const response = await fetch(todoApiPath)
         if (!response.ok) throw new Error('Could not load todos')
         renderTodos(await response.json())
       }
@@ -249,11 +263,11 @@ const page = `<!DOCTYPE html>
       form.addEventListener('submit', async (event) => {
         event.preventDefault()
         const content = input.value.trim()
-        if (!content || content.length > 140) return
+        if (!content || content.length > maxTodoLength) return
 
         message.textContent = ''
         try {
-          const response = await fetch('/todos', {
+          const response = await fetch(todoApiPath, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ content })
@@ -273,12 +287,12 @@ const page = `<!DOCTYPE html>
 </html>`
 
 const server = http.createServer(async (req, res) => {
-  if (req.method === 'GET' && req.url === '/') {
+  if (req.method === 'GET' && req.url === ROOT_ROUTE) {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
     return res.end(page)
   }
 
-  if (req.method === 'GET' && req.url === '/image') {
+  if (req.method === 'GET' && req.url === IMAGE_ROUTE) {
     try {
       const image = await getImageForRequest()
       res.writeHead(200, {
@@ -294,7 +308,7 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  if (req.method === 'GET' && req.url === '/health') {
+  if (req.method === 'GET' && req.url === HEALTH_ROUTE) {
     res.writeHead(200, { 'Content-Type': 'text/plain' })
     return res.end('OK')
   }

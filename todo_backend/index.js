@@ -1,6 +1,16 @@
 const http = require('http')
 
-const PORT = process.env.PORT || 3000
+const PORT = Number(process.env.PORT)
+const TODO_PATH = process.env.TODO_PATH
+const MAX_TODO_LENGTH = Number(process.env.MAX_TODO_LENGTH)
+const MAX_REQUEST_BODY_BYTES = Number(process.env.MAX_REQUEST_BODY_BYTES)
+const CORS_ORIGIN = process.env.CORS_ORIGIN
+
+for (const [name, value] of Object.entries({ PORT, TODO_PATH, MAX_TODO_LENGTH, MAX_REQUEST_BODY_BYTES, CORS_ORIGIN })) {
+  if (value === undefined || value === '' || (typeof value === 'number' && (!Number.isFinite(value) || value <= 0))) {
+    throw new Error(`Missing or invalid required configuration: ${name}`)
+  }
+}
 let nextId = 4
 let todos = [
   { id: 1, content: 'Learn Kubernetes basics' },
@@ -11,7 +21,7 @@ let todos = [
 function sendJson(res, statusCode, data) {
   res.writeHead(statusCode, {
     'Content-Type': 'application/json; charset=utf-8',
-    'Access-Control-Allow-Origin': '*'
+    'Access-Control-Allow-Origin': CORS_ORIGIN
   })
   res.end(JSON.stringify(data))
 }
@@ -21,7 +31,7 @@ function readRequestBody(req) {
     let body = ''
     req.on('data', chunk => {
       body += chunk
-      if (body.length > 10_000) {
+      if (body.length > MAX_REQUEST_BODY_BYTES) {
         reject(new Error('Request body too large'))
         req.destroy()
       }
@@ -34,18 +44,18 @@ function readRequestBody(req) {
 const server = http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') {
     res.writeHead(204, {
-      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Origin': CORS_ORIGIN,
       'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type'
     })
     return res.end()
   }
 
-  if (req.url === '/todos' && req.method === 'GET') {
+  if (req.url === TODO_PATH && req.method === 'GET') {
     return sendJson(res, 200, todos)
   }
 
-  if (req.url === '/todos' && req.method === 'POST') {
+  if (req.url === TODO_PATH && req.method === 'POST') {
     try {
       const body = await readRequestBody(req)
       const data = JSON.parse(body)
@@ -54,8 +64,8 @@ const server = http.createServer(async (req, res) => {
       if (!content) {
         return sendJson(res, 400, { error: 'Todo content is required' })
       }
-      if (content.length > 140) {
-        return sendJson(res, 400, { error: 'Todo must be at most 140 characters' })
+      if (content.length > MAX_TODO_LENGTH) {
+        return sendJson(res, 400, { error: `Todo must be at most ${MAX_TODO_LENGTH} characters` })
       }
 
       const todo = { id: nextId++, content }
