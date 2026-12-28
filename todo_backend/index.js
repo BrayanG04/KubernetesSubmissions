@@ -94,13 +94,21 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.url === TODO_PATH && req.method === 'POST') {
+    let content = ''
     try {
       const body = await readRequestBody(req)
       const data = JSON.parse(body)
-      const content = typeof data.content === 'string' ? data.content.trim() : ''
+      content = typeof data.content === 'string' ? data.content.trim() : ''
 
-      if (!content) return sendJson(res, 400, { error: 'Todo content is required' })
+      // Log every todo submission, including requests that will be rejected.
+      console.log(`[TODO_REQUEST] content=${JSON.stringify(content)} length=${content.length}`)
+
+      if (!content) {
+        console.warn('[TODO_REJECTED] reason=empty_content')
+        return sendJson(res, 400, { error: 'Todo content is required' })
+      }
       if (content.length > MAX_TODO_LENGTH) {
+        console.warn(`[TODO_REJECTED] reason=too_long length=${content.length} limit=${MAX_TODO_LENGTH} content=${JSON.stringify(content)}`)
         return sendJson(res, 400, { error: `Todo must be at most ${MAX_TODO_LENGTH} characters` })
       }
 
@@ -108,9 +116,11 @@ const server = http.createServer(async (req, res) => {
         'INSERT INTO todos (content) VALUES ($1) RETURNING id, content',
         [content]
       )
+      console.log(`[TODO_CREATED] id=${result.rows[0].id} content=${JSON.stringify(result.rows[0].content)}`)
       return sendJson(res, 201, result.rows[0])
     } catch (error) {
       if (error instanceof SyntaxError) {
+        console.warn('[TODO_REJECTED] reason=invalid_json')
         return sendJson(res, 400, { error: 'Invalid JSON request body' })
       }
       console.error('Failed to save todo:', error)
