@@ -25,3 +25,5 @@ Exercises for the DevOps with Kubernetes course (University of Helsinki).
 - [2.3.](https://github.com/BrayanG04/KubernetesSubmissions/tree/2.3/namespaces)
 - [2.4.](https://github.com/BrayanG04/KubernetesSubmissions/tree/2.4/namespaces)
 - [2.5.](https://github.com/BrayanG04/KubernetesSubmissions/tree/2.5/log_output)
+- [2.6.](https://github.com/BrayanG04/KubernetesSubmissions/tree/2.6/todo_app)
+- 
