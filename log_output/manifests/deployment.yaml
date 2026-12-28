@@ -2,6 +2,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: log-output
+  namespace: exercises
 spec:
   replicas: 1
   selector:
@@ -29,7 +30,7 @@ spec:
             - containerPort: 3000
           env:
             - name: PING_PONG_URL
-              value: "http://ping-pong-svc:2346/pings"
+              value: "http://ping-pong-svc.exercises.svc.cluster.local:2346/pings"
           volumeMounts:
             - name: log-data
               mountPath: /usr/src/app/files

@@ -2,6 +2,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: todo-app
+  namespace: todo-project
 spec:
   replicas: 1
   selector:
@@ -16,7 +17,7 @@ spec:
         fsGroup: 1000
       containers:
         - name: todo-app
-          image: todo-app:1.13
+          image: todo-app:2.2
           imagePullPolicy: Never
           env:
             - name: PORT
