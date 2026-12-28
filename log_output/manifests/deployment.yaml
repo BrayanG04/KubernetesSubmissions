@@ -16,6 +16,9 @@ spec:
       volumes:
         - name: log-data
           emptyDir: {}
+        - name: app-config
+          configMap:
+            name: log-output-config
       containers:
         - name: log-generator
           image: log-generator:1.10
@@ -24,13 +27,19 @@ spec:
             - name: log-data
               mountPath: /usr/src/app/files
         - name: log-reader
-          image: log-reader:2.1
+          image: log-reader:2.5
           imagePullPolicy: Never
           ports:
             - containerPort: 3000
           env:
             - name: PING_PONG_URL
               value: "http://ping-pong-svc.exercises.svc.cluster.local:2346/pings"
+          envFrom:
+            - configMapRef:
+                name: log-output-config
           volumeMounts:
             - name: log-data
               mountPath: /usr/src/app/files
+            - name: app-config
+              mountPath: /usr/src/app/config
+              readOnly: true
