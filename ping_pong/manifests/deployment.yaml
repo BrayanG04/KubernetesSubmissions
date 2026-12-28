@@ -1,9 +1,10 @@
 apiVersion: apps/v1
-kind: Deployment
+kind: StatefulSet
 metadata:
   name: ping-pong
   namespace: exercises
 spec:
+  serviceName: ping-pong-headless
   replicas: 1
   selector:
     matchLabels:
@@ -15,7 +16,30 @@ spec:
     spec:
       containers:
         - name: ping-pong
-          image: ping-pong:2.1
+          image: ping-pong:2.7
           imagePullPolicy: Never
           ports:
-            - containerPort: 3000
+            - name: http
+              containerPort: 3000
+          env:
+            - name: PORT
+              value: "3000"
+          envFrom:
+            - configMapRef:
+                name: ping-pong-db-config
+            - secretRef:
+                name: postgres-secret
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ping-pong-headless
+  namespace: exercises
+spec:
+  clusterIP: None
+  selector:
+    app: ping-pong
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000
