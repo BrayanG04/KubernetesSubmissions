@@ -15,14 +15,15 @@ spec:
       securityContext:
         fsGroup: 1000
       volumes:
-        - name: shared-logs
-          emptyDir: {}
+        - name: shared-data
+          persistentVolumeClaim:
+            claimName: shared-data-claim
       containers:
         - name: log-generator
           image: log-generator:1.10
           imagePullPolicy: Never
           volumeMounts:
-            - name: shared-logs
+            - name: shared-data
               mountPath: /usr/src/app/files
         - name: log-reader
           image: log-reader:1.10
@@ -30,5 +31,5 @@ spec:
           ports:
             - containerPort: 3000
           volumeMounts:
-            - name: shared-logs
+            - name: shared-data
               mountPath: /usr/src/app/files

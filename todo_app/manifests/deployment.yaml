@@ -12,9 +12,21 @@ spec:
       labels:
         app: todo-app
     spec:
+      securityContext:
+        fsGroup: 1000
       containers:
         - name: todo-app
-          image: todo-app:1.5
+          image: todo-app:1.12
+          imagePullPolicy: Never
           env:
             - name: PORT
               value: "3000"
+          ports:
+            - containerPort: 3000
+          volumeMounts:
+            - name: shared-data
+              mountPath: /usr/src/app/files
+      volumes:
+        - name: shared-data
+          persistentVolumeClaim:
+            claimName: shared-data-claim
