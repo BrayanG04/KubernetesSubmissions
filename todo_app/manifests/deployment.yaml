@@ -16,7 +16,7 @@ spec:
         fsGroup: 1000
       containers:
         - name: todo-app
-          image: todo-app:1.12
+          image: todo-app:1.13
           imagePullPolicy: Never
           env:
             - name: PORT

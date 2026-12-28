@@ -137,28 +137,93 @@ const page = `<!DOCTYPE html>
       * { box-sizing: border-box; }
       body {
         margin: 0;
-        padding: 48px 20px;
+        padding: 42px 20px 28px;
         font-family: Arial, Helvetica, sans-serif;
         color: #292929;
         background: #fff;
         text-align: center;
       }
-      h1 { margin: 28px 0 42px; font-size: clamp(2.5rem, 6vw, 4rem); }
-      img {
+      h1 { margin: 28px 0 36px; font-size: clamp(2.5rem, 6vw, 3.5rem); }
+      .random-image {
         display: block;
-        width: min(800px, 92vw);
+        width: min(330px, 78vw);
         aspect-ratio: 1 / 1;
         object-fit: cover;
         margin: 0 auto;
-        border-radius: 16px;
+        border-radius: 13px;
         box-shadow: 0 5px 16px rgba(0,0,0,.12);
       }
-      footer { margin-top: 48px; color: #666; font-size: 1.5rem; }
+      .todo-form {
+        display: flex;
+        gap: 16px;
+        width: min(850px, 92vw);
+        margin: 88px auto 48px;
+      }
+      .todo-input {
+        flex: 1;
+        min-width: 0;
+        height: 70px;
+        padding: 0 18px;
+        border: 3px solid #4caf50;
+        border-radius: 6px;
+        font-size: 1.35rem;
+        outline: none;
+      }
+      .todo-input:focus { box-shadow: 0 0 0 3px rgba(76,175,80,.15); }
+      .send-button {
+        min-width: 128px;
+        padding: 0 25px;
+        border: 0;
+        border-radius: 7px;
+        background: #4caf50;
+        color: white;
+        font-size: 1.35rem;
+        cursor: pointer;
+      }
+      h2 { margin: 0 0 30px; font-size: 2.3rem; }
+      .todo-list { width: 100%; margin: 0 auto; padding: 0; list-style: none; text-align: left; }
+      .todo-list li {
+        margin: 0 0 16px;
+        padding: 23px 26px;
+        min-height: 80px;
+        border-left: 6px solid #4caf50;
+        border-radius: 6px;
+        background: #f8f8f8;
+        box-shadow: 0 2px 5px rgba(0,0,0,.12);
+        color: #111;
+        font-size: 1.35rem;
+      }
+      footer { margin-top: 42px; color: #666; font-size: 1rem; }
+      @media (max-width: 600px) {
+        body { padding-top: 20px; }
+        .todo-form { gap: 8px; margin-top: 55px; }
+        .todo-input { height: 58px; font-size: 1rem; }
+        .send-button { min-width: 88px; padding: 0 12px; font-size: 1rem; }
+        .todo-list li { padding: 20px; font-size: 1.1rem; }
+      }
     </style>
   </head>
   <body>
     <h1>Todo App</h1>
-    <img src="/image" alt="Random image from Lorem Picsum">
+    <img class="random-image" src="/image" alt="Random image from Lorem Picsum">
+
+    <form class="todo-form" onsubmit="return false">
+      <input
+        class="todo-input"
+        type="text"
+        maxlength="140"
+        placeholder="Enter a new todo (max 140 characters)"
+        aria-label="New todo"
+      >
+      <button class="send-button" type="button">Send</button>
+    </form>
+
+    <h2>Todos</h2>
+    <ul class="todo-list">
+      <li>Learn Kubernetes basics</li>
+      <li>Deploy application to cluster</li>
+      <li>Configure persistent volumes</li>
+    </ul>
     <footer>DevOps with Kubernetes 2026</footer>
   </body>
 </html>`
