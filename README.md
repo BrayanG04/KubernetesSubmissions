@@ -7,3 +7,5 @@ Exercises for the DevOps with Kubernetes course (University of Helsinki).
 ### Chapter 2
 
 - [1.1.](https://github.com/BrayanG04/KubernetesSubmissions/tree/1.1/log_output)
+
+- [1.2.](https://github.com/BrayanG04/KubernetesSubmissions/tree/1.2/todo_app)
