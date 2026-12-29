@@ -29,8 +29,10 @@ Exercises for the DevOps with Kubernetes course (University of Helsinki).
 - [2.7.](https://github.com/BrayanG04/KubernetesSubmissions/tree/2.7/ping_pong)
 - [2.8.](https://github.com/BrayanG04/KubernetesSubmissions/tree/2.8/todo_backend)
 - [2.9.](https://github.com/BrayanG04/KubernetesSubmissions/tree/2.9/todo_backend)
+
 - [3.1.](https://github.com/BrayanG04/KubernetesSubmissions/tree/3.1/ping_pong)
 - [3.2.](https://github.com/BrayanG04/KubernetesSubmissions/tree/3.2/log_output)
 - [3.3.](https://github.com/BrayanG04/KubernetesSubmissions/tree/3.3/log_output)
 - [3.4.](https://github.com/BrayanG04/KubernetesSubmissions/tree/3.4/ping_pong)
 - [3.5.](https://github.com/BrayanG04/KubernetesSubmissions/tree/3.5/dwk-environments)
+- [3.6.](https://github.com/BrayanG04/KubernetesSubmissions/tree/3.6/dwk-environments)

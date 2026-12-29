@@ -5,4 +5,4 @@ resources:
   - manifests/service.yaml
 images:
   - name: PROJECT/IMAGE
-    newName: jakousa/colorcontent
+    newName: europe-north1-docker.pkg.dev/kubernetes-519121/my-repository/dwk-environments
