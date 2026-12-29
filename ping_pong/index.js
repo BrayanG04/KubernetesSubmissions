@@ -39,7 +39,7 @@ async function connectToDatabase() {
 }
 
 async function handleRequest(req, res) {
-  if (req.method === 'GET' && req.url === '/pingpong') {
+  if (req.method === 'GET' && req.url === '/') {
     try {
       const result = await db.query(
         'UPDATE ping_counter SET count = count + 1 WHERE id = 1 RETURNING count'
