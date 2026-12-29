@@ -21,19 +21,20 @@ spec:
             name: log-output-config
       containers:
         - name: log-generator
-          image: log-generator:1.10
-          imagePullPolicy: Never
+          image: europe-north1-docker.pkg.dev/kubernetes-519121/dwk-images/log-generator:1.10
+          imagePullPolicy: IfNotPresent
           volumeMounts:
             - name: log-data
               mountPath: /usr/src/app/files
+
         - name: log-reader
-          image: log-reader:2.5
-          imagePullPolicy: Never
+          image: europe-north1-docker.pkg.dev/kubernetes-519121/dwk-images/log-reader:2.5
+          imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3000
           env:
             - name: PING_PONG_URL
-              value: "http://ping-pong-svc.exercises.svc.cluster.local:2346/pings"
+              value: "http://ping-pong-svc.exercises.svc.cluster.local/pings"
           envFrom:
             - configMapRef:
                 name: log-output-config
