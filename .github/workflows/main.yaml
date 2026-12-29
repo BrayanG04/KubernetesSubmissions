@@ -2,6 +2,8 @@ name: Release application
 
 on:
   push:
+    branches:
+      - "**"
 
 permissions:
   contents: read
@@ -15,6 +17,8 @@ env:
   REPOSITORY: dwk-images
   IMAGE: dwk-environments
   SERVICE: dwk-environments
+  BRANCH: ${{ github.ref_name }}
+  NAMESPACE: ${{ github.ref_name == 'main' && 'project' || github.ref_name }}
 
 jobs:
   build-publish-deploy:
@@ -46,7 +50,7 @@ jobs:
           location: ${{ env.GKE_ZONE }}
 
       - name: Form image name
-        run: echo "IMAGE_TAG=$REGISTRY/$PROJECT_ID/$REPOSITORY/$IMAGE:$GITHUB_REF_NAME-$GITHUB_SHA" >> "$GITHUB_ENV"
+        run: echo "IMAGE_TAG=$REGISTRY/$PROJECT_ID/$REPOSITORY/$IMAGE:$BRANCH-$GITHUB_SHA" >> "$GITHUB_ENV"
 
       - name: Build image
         run: docker build --tag "$IMAGE_TAG" ./dwk-environments
@@ -60,7 +64,10 @@ jobs:
       - name: Deploy
         working-directory: dwk-environments
         run: |
+          kubectl create namespace "$NAMESPACE" --dry-run=client -o yaml | kubectl apply -f -
+          kubectl config set-context --current --namespace="$NAMESPACE"
+          kustomize edit set namespace "$NAMESPACE"
           kustomize edit set image PROJECT/IMAGE="$IMAGE_TAG"
           kustomize build . | kubectl apply -f -
-          kubectl rollout status deployment "$SERVICE"
-          kubectl get services -o wide
+          kubectl rollout status deployment "$SERVICE" --namespace="$NAMESPACE"
+          kubectl get services --namespace="$NAMESPACE" -o wide
