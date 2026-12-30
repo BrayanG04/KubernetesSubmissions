@@ -78,3 +78,5 @@ jobs:
         with:
           add: "overlays/staging/kustomization.yaml"
           message: "Deploy staging ${{ github.sha }}"
+          pull: '--rebase --autostash'
+          push_attempts: 3

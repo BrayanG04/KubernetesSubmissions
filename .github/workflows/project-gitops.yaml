@@ -83,3 +83,5 @@ jobs:
         with:
           add: "kustomization.yaml"
           message: "Release Project ${{ github.sha }}"
+          pull: '--rebase --autostash'
+          push_attempts: 3
