@@ -233,6 +233,7 @@ const page = `<!DOCTYPE html>
     </form>
 
     <p id="todo-message" role="status" aria-live="polite"></p>
+    <button class="break-button" id="break-button" type="button">break the app</button>
     <h2>Todos</h2>
     <ul class="todo-list" id="todo-list"></ul>
     <footer>DevOps with Kubernetes 2026</footer>
@@ -244,6 +245,7 @@ const page = `<!DOCTYPE html>
       const message = document.getElementById('todo-message')
       const todoApiPath = ${JSON.stringify(TODO_API_PATH)}
       const maxTodoLength = ${MAX_TODO_LENGTH}
+      const breakButton = document.getElementById('break-button')
 
       function renderTodos(todos) {
         list.replaceChildren()
@@ -278,6 +280,15 @@ const page = `<!DOCTYPE html>
           await loadTodos()
         } catch (error) {
           message.textContent = error.message
+        }
+      })
+
+      breakButton.addEventListener('click', async () => {
+        try {
+          await fetch(todoApiPath + '/break', { method: 'POST' })
+          message.textContent = 'App marked unhealthy; Kubernetes will restart the backend.'
+        } catch (error) {
+        message.textContent = error.message
         }
       })
 

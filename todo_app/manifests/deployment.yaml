@@ -17,8 +17,8 @@ spec:
         fsGroup: 1000
       containers:
         - name: todo-app
-          image: todo-app:2.6
-          imagePullPolicy: Never
+          image: europe-north1-docker.pkg.dev/kubernetes-519121/dwk-images/todo-app:4.2
+          imagePullPolicy: IfNotPresent
           envFrom:
             - configMapRef:
                 name: todo-app-config

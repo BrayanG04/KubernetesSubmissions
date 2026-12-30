@@ -22,6 +22,8 @@ const pool = new Pool({
   connectionTimeoutMillis: 5000
 })
 
+let isHealthy = true
+
 function sendJson(res, statusCode, data) {
   res.writeHead(statusCode, {
     'Content-Type': 'application/json; charset=utf-8',
@@ -33,6 +35,7 @@ function sendJson(res, statusCode, data) {
 function readRequestBody(req) {
   return new Promise((resolve, reject) => {
     let body = ''
+
     req.on('data', chunk => {
       body += chunk
       if (Buffer.byteLength(body) > MAX_REQUEST_BODY_BYTES) {
@@ -40,6 +43,7 @@ function readRequestBody(req) {
         req.destroy()
       }
     })
+
     req.on('end', () => resolve(body))
     req.on('error', reject)
   })
@@ -54,6 +58,7 @@ async function initializeDatabase() {
           content TEXT NOT NULL
         )
       `)
+
       await pool.query(`
         INSERT INTO todos (content)
         SELECT seed.content
@@ -64,6 +69,7 @@ async function initializeDatabase() {
         ) AS seed(content)
         WHERE NOT EXISTS (SELECT 1 FROM todos)
       `)
+
       console.log('Connected to PostgreSQL and initialized todos table')
       return
     } catch (error) {
@@ -83,6 +89,33 @@ const server = http.createServer(async (req, res) => {
     return res.end()
   }
 
+  if (req.method === 'GET' && req.url === '/healthz') {
+    if (!isHealthy) {
+      return sendJson(res, 500, { status: 'unhealthy' })
+    }
+    return sendJson(res, 200, { status: 'ok' })
+  }
+
+  if (req.method === 'GET' && req.url === '/readyz') {
+    if (!isHealthy) {
+      return sendJson(res, 503, { status: 'unhealthy' })
+    }
+
+    try {
+      await pool.query('SELECT 1')
+      return sendJson(res, 200, { status: 'ready' })
+    } catch (error) {
+      console.error('Readiness check failed:', error.message)
+      return sendJson(res, 503, { status: 'database unavailable' })
+    }
+  }
+
+  if (req.method === 'POST' && req.url === `${TODO_PATH}/break`) {
+    isHealthy = false
+    console.warn('[APP_BROKEN] liveness endpoint will fail until container restart')
+    return sendJson(res, 200, { status: 'broken' })
+  }
+
   if (req.url === TODO_PATH && req.method === 'GET') {
     try {
       const result = await pool.query('SELECT id, content FROM todos ORDER BY id')
@@ -95,18 +128,19 @@ const server = http.createServer(async (req, res) => {
 
   if (req.url === TODO_PATH && req.method === 'POST') {
     let content = ''
+
     try {
       const body = await readRequestBody(req)
       const data = JSON.parse(body)
       content = typeof data.content === 'string' ? data.content.trim() : ''
 
-      // Log every todo submission, including requests that will be rejected.
       console.log(`[TODO_REQUEST] content=${JSON.stringify(content)} length=${content.length}`)
 
       if (!content) {
         console.warn('[TODO_REJECTED] reason=empty_content')
         return sendJson(res, 400, { error: 'Todo content is required' })
       }
+
       if (content.length > MAX_TODO_LENGTH) {
         console.warn(`[TODO_REJECTED] reason=too_long length=${content.length} limit=${MAX_TODO_LENGTH} content=${JSON.stringify(content)}`)
         return sendJson(res, 400, { error: `Todo must be at most ${MAX_TODO_LENGTH} characters` })
@@ -116,6 +150,7 @@ const server = http.createServer(async (req, res) => {
         'INSERT INTO todos (content) VALUES ($1) RETURNING id, content',
         [content]
       )
+
       console.log(`[TODO_CREATED] id=${result.rows[0].id} content=${JSON.stringify(result.rows[0].content)}`)
       return sendJson(res, 201, result.rows[0])
     } catch (error) {
@@ -123,6 +158,7 @@ const server = http.createServer(async (req, res) => {
         console.warn('[TODO_REJECTED] reason=invalid_json')
         return sendJson(res, 400, { error: 'Invalid JSON request body' })
       }
+
       console.error('Failed to save todo:', error)
       return sendJson(res, 500, { error: 'Could not save todo' })
     }
