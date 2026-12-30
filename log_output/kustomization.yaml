@@ -6,8 +6,6 @@ resources:
 - manifests/deployment.yaml
 - manifests/service.yaml
 - manifests/ingress.yaml
-- manifests/gateway.yaml
-- manifests/route.yaml
 
 images:
 - name: europe-north1-docker.pkg.dev/kubernetes-519121/dwk-images/log-generator
