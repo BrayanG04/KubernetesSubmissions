@@ -1,18 +1,24 @@
 const http = require('http')
 const { Pool } = require('pg')
+const { connect, StringCodec } = require('nats')
 
 const PORT = Number(process.env.PORT)
 const TODO_PATH = process.env.TODO_PATH
 const MAX_TODO_LENGTH = Number(process.env.MAX_TODO_LENGTH)
 const MAX_REQUEST_BODY_BYTES = Number(process.env.MAX_REQUEST_BODY_BYTES)
 const CORS_ORIGIN = process.env.CORS_ORIGIN
+const NATS_URL = process.env.NATS_URL
+const NATS_SUBJECT = process.env.NATS_SUBJECT
+const stringCodec = StringCodec()
 
 for (const [name, value] of Object.entries({
   PORT,
   TODO_PATH,
   MAX_TODO_LENGTH,
   MAX_REQUEST_BODY_BYTES,
-  CORS_ORIGIN
+  CORS_ORIGIN,
+  NATS_URL,
+  NATS_SUBJECT
 })) {
   if (
     value === undefined ||
@@ -33,6 +39,7 @@ const pool = new Pool({
 })
 
 let isHealthy = true
+let natsConnection
 
 function sendJson(res, statusCode, data) {
   res.writeHead(statusCode, {
@@ -96,6 +103,43 @@ async function initializeDatabase() {
   }
 }
 
+async function connectToNats() {
+  for (;;) {
+    try {
+      natsConnection = await connect({ servers: NATS_URL })
+      console.log(`Connected to NATS at ${NATS_URL}`)
+      return
+    } catch (error) {
+      console.error('NATS is not ready yet:', error.message)
+      await new Promise(resolve => setTimeout(resolve, 3000))
+    }
+  }
+}
+
+async function publishTodoEvent(action, todo) {
+  if (!natsConnection) {
+    console.error('NATS is unavailable; todo event was not published')
+    return
+  }
+
+  const event = {
+    action,
+    todo,
+    timestamp: new Date().toISOString()
+  }
+
+  try {
+    natsConnection.publish(
+      NATS_SUBJECT,
+      stringCodec.encode(JSON.stringify(event))
+    )
+    await natsConnection.flush()
+    console.log(`[TODO_EVENT_PUBLISHED] action=${action} id=${todo.id}`)
+  } catch (error) {
+    console.error('Could not publish todo event:', error.message)
+  }
+}
+
 const server = http.createServer(async (req, res) => {
   const requestUrl = new URL(req.url, 'http://localhost')
 
@@ -156,19 +200,11 @@ const server = http.createServer(async (req, res) => {
       const data = JSON.parse(body)
       const content = typeof data.content === 'string' ? data.content.trim() : ''
 
-      console.log(
-        `[TODO_REQUEST] content=${JSON.stringify(content)} length=${content.length}`
-      )
-
       if (!content) {
-        console.warn('[TODO_REJECTED] reason=empty_content')
         return sendJson(res, 400, { error: 'Todo content is required' })
       }
 
       if (content.length > MAX_TODO_LENGTH) {
-        console.warn(
-          `[TODO_REJECTED] reason=too_long length=${content.length} limit=${MAX_TODO_LENGTH}`
-        )
         return sendJson(res, 400, {
           error: `Todo must be at most ${MAX_TODO_LENGTH} characters`
         })
@@ -179,13 +215,10 @@ const server = http.createServer(async (req, res) => {
         [content]
       )
 
-      console.log(
-        `[TODO_CREATED] id=${result.rows[0].id} content=${JSON.stringify(result.rows[0].content)}`
-      )
+      await publishTodoEvent('created', result.rows[0])
       return sendJson(res, 201, result.rows[0])
     } catch (error) {
       if (error instanceof SyntaxError) {
-        console.warn('[TODO_REJECTED] reason=invalid_json')
         return sendJson(res, 400, { error: 'Invalid JSON request body' })
       }
 
@@ -223,7 +256,7 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 404, { error: 'Todo not found' })
       }
 
-      console.log(`[TODO_UPDATED] id=${idText} done=${data.done}`)
+      await publishTodoEvent('updated', result.rows[0])
       return sendJson(res, 200, result.rows[0])
     } catch (error) {
       if (error instanceof SyntaxError) {
@@ -239,12 +272,30 @@ const server = http.createServer(async (req, res) => {
   res.end('Not found')
 })
 
-initializeDatabase().then(() => {
-  server.listen(PORT, () => console.log(`Todo backend started on port ${PORT}`))
+async function start() {
+  await initializeDatabase()
+  await connectToNats()
+
+  server.listen(PORT, () => {
+    console.log(`Todo backend started on port ${PORT}`)
+  })
+}
+
+start().catch(error => {
+  console.error('Could not start todo backend:', error)
+  process.exit(1)
 })
 
 process.on('SIGTERM', () => {
   server.close(async () => {
+    try {
+      if (natsConnection) {
+        await natsConnection.drain()
+      }
+    } catch (error) {
+      console.error('Error closing NATS connection:', error.message)
+    }
+
     await pool.end()
     process.exit(0)
   })
