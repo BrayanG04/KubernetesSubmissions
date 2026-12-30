@@ -28,6 +28,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
+      - name: Checkout configuration repository
+        uses: actions/checkout@v6
+        with:
+          repository: BrayanG04/KubernetesSubmissions-config
+          ref: main
+          token: ${{ secrets.CONFIG_REPO_TOKEN }}
+          path: gitops
+
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@v3
         with:
@@ -65,7 +73,7 @@ jobs:
         uses: imranismail/setup-kustomize@v3
 
       - name: Update staging image tags
-        working-directory: overlays/staging
+        working-directory: gitops/overlays/staging
         run: |
           kustomize edit set image \
             "$REGISTRY/$PROJECT_ID/$REPOSITORY/todo-app=$REGISTRY/$PROJECT_ID/$REPOSITORY/todo-app:$GITHUB_SHA" \
@@ -73,10 +81,21 @@ jobs:
             "$REGISTRY/$PROJECT_ID/$REPOSITORY/todo-broadcaster=$REGISTRY/$PROJECT_ID/$REPOSITORY/todo-broadcaster:$GITHUB_SHA"
           kustomize build .
 
-      - name: Commit staging image tags
-        uses: EndBug/add-and-commit@v10
-        with:
-          add: "overlays/staging/kustomization.yaml"
-          message: "Deploy staging ${{ github.sha }}"
-          pull: '--rebase --autostash'
-          push_attempts: 3
+      - name: Commit and push staging image tags
+        working-directory: gitops
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add overlays/staging/kustomization.yaml
+          git commit -m "Deploy staging $GITHUB_SHA"
+          git pull --rebase origin main
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            git pull --rebase origin main
+            sleep 2
+          done

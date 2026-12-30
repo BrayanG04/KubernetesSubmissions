@@ -34,7 +34,9 @@ jobs:
       - name: Checkout main configuration
         uses: actions/checkout@v6
         with:
+          repository: BrayanG04/KubernetesSubmissions-config
           ref: main
+          token: ${{ secrets.CONFIG_REPO_TOKEN }}
           path: gitops
 
       - name: Authenticate to Google Cloud
