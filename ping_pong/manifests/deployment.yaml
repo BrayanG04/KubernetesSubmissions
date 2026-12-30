@@ -1,11 +1,11 @@
-apiVersion: apps/v1
-kind: StatefulSet
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
 metadata:
   name: ping-pong
   namespace: exercises
 spec:
-  serviceName: ping-pong-headless
-  replicas: 1
+  replicas: 2
+  revisionHistoryLimit: 3
   selector:
     matchLabels:
       app: ping-pong
@@ -13,6 +13,8 @@ spec:
     metadata:
       labels:
         app: ping-pong
+      annotations:
+        analysis-test: "4.4"
     spec:
       containers:
         - name: ping-pong
@@ -37,17 +39,10 @@ spec:
             periodSeconds: 5
             timeoutSeconds: 2
             failureThreshold: 3
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: ping-pong-headless
-  namespace: exercises
-spec:
-  clusterIP: None
-  selector:
-    app: ping-pong
-  ports:
-    - name: http
-      port: 3000
-      targetPort: 3000
+  strategy:
+    canary:
+      steps:
+        - setWeight: 50
+        - analysis:
+            templates:
+              - templateName: ping-pong-cpu-check
