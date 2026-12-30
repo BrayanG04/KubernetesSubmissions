@@ -51,3 +51,4 @@ Exercises for the DevOps with Kubernetes course (University of Helsinki).
 DIY PostgreSQL provides more control and can suit learning or workloads where the team is ready to operate the database. Cloud SQL reduces database administration work and provides managed backup and recovery features, at an additional service cost. The right choice depends on the required availability, recovery targets, budget, and the team's capacity to maintain PostgreSQL.
 
 - [3.9.](https://github.com/BrayanG04/KubernetesSubmissions/tree/3.9/README.md)
+- [3.10.](https://github.com/BrayanG04/KubernetesSubmissions/tree/3.10/todo_backend)
