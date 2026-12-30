@@ -242,8 +242,12 @@ const page = `<!DOCTYPE html>
       }
 
       .todo-list li {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
         margin: 0 0 16px;
-        padding: 23px 26px;
+        padding: 18px 26px;
         min-height: 80px;
         border-left: 6px solid #4caf50;
         border-radius: 6px;
@@ -251,6 +255,47 @@ const page = `<!DOCTYPE html>
         box-shadow: 0 2px 5px rgba(0,0,0,.12);
         color: #111;
         font-size: 1.35rem;
+      }
+
+      .todo-content {
+        flex: 1;
+        overflow-wrap: anywhere;
+      }
+
+      .todo-list li.is-done {
+        border-left-color: #999;
+        background: #f1f1f1;
+        color: #666;
+      }
+
+      .todo-list li.is-done .todo-content {
+        text-decoration: line-through;
+      }
+
+      .done-button {
+        flex: 0 0 auto;
+        padding: 12px 20px;
+        border: 0;
+        border-radius: 7px;
+        background: #1976d2;
+        color: #fff;
+        font-size: 1.05rem;
+        cursor: pointer;
+      }
+
+      .done-button:hover {
+        background: #125ca1;
+      }
+
+      .done-button:disabled {
+        opacity: .65;
+        cursor: wait;
+      }
+
+      .done-label {
+        flex: 0 0 auto;
+        color: #2e7d32;
+        font-weight: bold;
       }
 
       .break-button {
@@ -300,7 +345,8 @@ const page = `<!DOCTYPE html>
         .todo-form { gap: 8px; margin-top: 55px; }
         .todo-input { height: 58px; font-size: 1rem; }
         .send-button { min-width: 88px; padding: 0 12px; font-size: 1rem; }
-        .todo-list li { padding: 20px; font-size: 1.1rem; }
+        .todo-list li { padding: 16px; font-size: 1.1rem; }
+        .done-button { padding: 10px 12px; font-size: .9rem; }
         .failure-message { padding: 28px 20px; }
       }
     </style>
@@ -358,7 +404,54 @@ const page = `<!DOCTYPE html>
 
         for (const todo of todos) {
           const item = document.createElement('li')
-          item.textContent = todo.content
+          item.className = todo.done ? 'is-done' : ''
+
+          const content = document.createElement('span')
+          content.className = 'todo-content'
+          content.textContent = todo.content
+          item.appendChild(content)
+
+          if (todo.done) {
+            const doneLabel = document.createElement('span')
+            doneLabel.className = 'done-label'
+            doneLabel.textContent = 'Done'
+            item.appendChild(doneLabel)
+          } else {
+            const doneButton = document.createElement('button')
+            doneButton.className = 'done-button'
+            doneButton.type = 'button'
+            doneButton.textContent = 'Mark done'
+
+            doneButton.addEventListener('click', async () => {
+              doneButton.disabled = true
+              message.textContent = ''
+
+              try {
+                const response = await fetch(
+                  todoApiPath + '/' + encodeURIComponent(todo.id),
+                  {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ done: true })
+                  }
+                )
+
+                const result = await response.json()
+
+                if (!response.ok) {
+                  throw new Error(result.error || 'Could not update todo')
+                }
+
+                await loadTodos()
+              } catch (error) {
+                message.textContent = error.message
+                doneButton.disabled = false
+              }
+            })
+
+            item.appendChild(doneButton)
+          }
+
           list.appendChild(item)
         }
       }

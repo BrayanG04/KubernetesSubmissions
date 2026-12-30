@@ -7,8 +7,18 @@ const MAX_TODO_LENGTH = Number(process.env.MAX_TODO_LENGTH)
 const MAX_REQUEST_BODY_BYTES = Number(process.env.MAX_REQUEST_BODY_BYTES)
 const CORS_ORIGIN = process.env.CORS_ORIGIN
 
-for (const [name, value] of Object.entries({ PORT, TODO_PATH, MAX_TODO_LENGTH, MAX_REQUEST_BODY_BYTES, CORS_ORIGIN })) {
-  if (value === undefined || value === '' || (typeof value === 'number' && (!Number.isFinite(value) || value <= 0))) {
+for (const [name, value] of Object.entries({
+  PORT,
+  TODO_PATH,
+  MAX_TODO_LENGTH,
+  MAX_REQUEST_BODY_BYTES,
+  CORS_ORIGIN
+})) {
+  if (
+    value === undefined ||
+    value === '' ||
+    (typeof value === 'number' && (!Number.isFinite(value) || value <= 0))
+  ) {
     throw new Error(`Missing or invalid required configuration: ${name}`)
   }
 }
@@ -38,6 +48,7 @@ function readRequestBody(req) {
 
     req.on('data', chunk => {
       body += chunk
+
       if (Buffer.byteLength(body) > MAX_REQUEST_BODY_BYTES) {
         reject(new Error('Request body too large'))
         req.destroy()
@@ -55,8 +66,14 @@ async function initializeDatabase() {
       await pool.query(`
         CREATE TABLE IF NOT EXISTS todos (
           id SERIAL PRIMARY KEY,
-          content TEXT NOT NULL
+          content TEXT NOT NULL,
+          done BOOLEAN NOT NULL DEFAULT FALSE
         )
+      `)
+
+      await pool.query(`
+        ALTER TABLE todos
+        ADD COLUMN IF NOT EXISTS done BOOLEAN NOT NULL DEFAULT FALSE
       `)
 
       await pool.query(`
@@ -80,23 +97,25 @@ async function initializeDatabase() {
 }
 
 const server = http.createServer(async (req, res) => {
+  const requestUrl = new URL(req.url, 'http://localhost')
+
   if (req.method === 'OPTIONS') {
     res.writeHead(204, {
       'Access-Control-Allow-Origin': CORS_ORIGIN,
-      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type'
     })
     return res.end()
   }
 
-  if (req.method === 'GET' && req.url === '/healthz') {
+  if (req.method === 'GET' && requestUrl.pathname === '/healthz') {
     if (!isHealthy) {
       return sendJson(res, 500, { status: 'unhealthy' })
     }
     return sendJson(res, 200, { status: 'ok' })
   }
 
-  if (req.method === 'GET' && req.url === '/readyz') {
+  if (req.method === 'GET' && requestUrl.pathname === '/readyz') {
     if (!isHealthy) {
       return sendJson(res, 503, { status: 'unhealthy' })
     }
@@ -110,15 +129,20 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  if (req.method === 'POST' && req.url === `${TODO_PATH}/break`) {
+  if (
+    req.method === 'POST' &&
+    requestUrl.pathname === `${TODO_PATH}/break`
+  ) {
     isHealthy = false
     console.warn('[APP_BROKEN] liveness endpoint will fail until container restart')
     return sendJson(res, 200, { status: 'broken' })
   }
 
-  if (req.url === TODO_PATH && req.method === 'GET') {
+  if (req.method === 'GET' && requestUrl.pathname === TODO_PATH) {
     try {
-      const result = await pool.query('SELECT id, content FROM todos ORDER BY id')
+      const result = await pool.query(
+        'SELECT id, content, done FROM todos ORDER BY id'
+      )
       return sendJson(res, 200, result.rows)
     } catch (error) {
       console.error('Failed to fetch todos:', error)
@@ -126,15 +150,15 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  if (req.url === TODO_PATH && req.method === 'POST') {
-    let content = ''
-
+  if (req.method === 'POST' && requestUrl.pathname === TODO_PATH) {
     try {
       const body = await readRequestBody(req)
       const data = JSON.parse(body)
-      content = typeof data.content === 'string' ? data.content.trim() : ''
+      const content = typeof data.content === 'string' ? data.content.trim() : ''
 
-      console.log(`[TODO_REQUEST] content=${JSON.stringify(content)} length=${content.length}`)
+      console.log(
+        `[TODO_REQUEST] content=${JSON.stringify(content)} length=${content.length}`
+      )
 
       if (!content) {
         console.warn('[TODO_REJECTED] reason=empty_content')
@@ -142,16 +166,22 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (content.length > MAX_TODO_LENGTH) {
-        console.warn(`[TODO_REJECTED] reason=too_long length=${content.length} limit=${MAX_TODO_LENGTH} content=${JSON.stringify(content)}`)
-        return sendJson(res, 400, { error: `Todo must be at most ${MAX_TODO_LENGTH} characters` })
+        console.warn(
+          `[TODO_REJECTED] reason=too_long length=${content.length} limit=${MAX_TODO_LENGTH}`
+        )
+        return sendJson(res, 400, {
+          error: `Todo must be at most ${MAX_TODO_LENGTH} characters`
+        })
       }
 
       const result = await pool.query(
-        'INSERT INTO todos (content) VALUES ($1) RETURNING id, content',
+        'INSERT INTO todos (content) VALUES ($1) RETURNING id, content, done',
         [content]
       )
 
-      console.log(`[TODO_CREATED] id=${result.rows[0].id} content=${JSON.stringify(result.rows[0].content)}`)
+      console.log(
+        `[TODO_CREATED] id=${result.rows[0].id} content=${JSON.stringify(result.rows[0].content)}`
+      )
       return sendJson(res, 201, result.rows[0])
     } catch (error) {
       if (error instanceof SyntaxError) {
@@ -161,6 +191,47 @@ const server = http.createServer(async (req, res) => {
 
       console.error('Failed to save todo:', error)
       return sendJson(res, 500, { error: 'Could not save todo' })
+    }
+  }
+
+  const todoItemPrefix = `${TODO_PATH}/`
+
+  if (
+    req.method === 'PUT' &&
+    requestUrl.pathname.startsWith(todoItemPrefix)
+  ) {
+    const idText = requestUrl.pathname.slice(todoItemPrefix.length)
+
+    if (!/^[1-9]\d*$/.test(idText)) {
+      return sendJson(res, 400, { error: 'Todo id must be a positive integer' })
+    }
+
+    try {
+      const body = await readRequestBody(req)
+      const data = JSON.parse(body)
+
+      if (typeof data.done !== 'boolean') {
+        return sendJson(res, 400, { error: 'Todo done must be a boolean' })
+      }
+
+      const result = await pool.query(
+        'UPDATE todos SET done = $1 WHERE id = $2 RETURNING id, content, done',
+        [data.done, Number(idText)]
+      )
+
+      if (result.rowCount === 0) {
+        return sendJson(res, 404, { error: 'Todo not found' })
+      }
+
+      console.log(`[TODO_UPDATED] id=${idText} done=${data.done}`)
+      return sendJson(res, 200, result.rows[0])
+    } catch (error) {
+      if (error instanceof SyntaxError) {
+        return sendJson(res, 400, { error: 'Invalid JSON request body' })
+      }
+
+      console.error('Failed to update todo:', error)
+      return sendJson(res, 500, { error: 'Could not update todo' })
     }
   }
 

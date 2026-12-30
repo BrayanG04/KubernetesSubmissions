@@ -5,6 +5,8 @@ metadata:
   namespace: project
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: todo-app
@@ -17,7 +19,7 @@ spec:
         fsGroup: 1000
       containers:
         - name: todo-app
-          image: europe-north1-docker.pkg.dev/kubernetes-519121/dwk-images/todo-app:4.2-ui
+          image: europe-north1-docker.pkg.dev/kubernetes-519121/dwk-images/todo-app:4.5-ui
           imagePullPolicy: IfNotPresent
           envFrom:
             - configMapRef:
