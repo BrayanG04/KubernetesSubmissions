@@ -37,3 +37,4 @@ Exercises for the DevOps with Kubernetes course (University of Helsinki).
 - [3.5.](https://github.com/BrayanG04/KubernetesSubmissions/tree/3.5/dwk-environments)
 - [3.6.](https://github.com/BrayanG04/KubernetesSubmissions/tree/3.6/dwk-environments)
 - [3.7.](https://github.com/BrayanG04/KubernetesSubmissions/tree/3.7/dwk-environments)
+- [3.8.](https://github.com/BrayanG04/KubernetesSubmissions/tree/3.8/.github/workflows)
