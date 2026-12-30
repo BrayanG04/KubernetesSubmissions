@@ -15,8 +15,8 @@ spec:
     spec:
       containers:
         - name: todo-backend
-          image: todo-backend:2.10
-          imagePullPolicy: Never
+          image: europe-north1-docker.pkg.dev/kubernetes-519121/dwk-images/todo-backend:2.10
+          imagePullPolicy: IfNotPresent
           envFrom:
             - configMapRef:
                 name: todo-backend-config
