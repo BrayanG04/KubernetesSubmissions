@@ -10,7 +10,7 @@ resources:
 images:
 - name: europe-north1-docker.pkg.dev/kubernetes-519121/dwk-images/log-generator
   newName: europe-north1-docker.pkg.dev/kubernetes-519121/dwk-images/log-generator
-  newTag: 1c3ebd82c921ca1e679a4716ce70b108de5634ac
+  newTag: eefaa435f4622dba9e13596079f5b962be02347f
 - name: europe-north1-docker.pkg.dev/kubernetes-519121/dwk-images/log-reader
   newName: europe-north1-docker.pkg.dev/kubernetes-519121/dwk-images/log-reader
-  newTag: 1c3ebd82c921ca1e679a4716ce70b108de5634ac
+  newTag: eefaa435f4622dba9e13596079f5b962be02347f
