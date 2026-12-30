@@ -15,8 +15,22 @@ const IMAGE_PATH = path.join(CACHE_DIR, 'current-image')
 const METADATA_PATH = path.join(CACHE_DIR, 'metadata.json')
 const CACHE_TTL_MS = Number(process.env.IMAGE_CACHE_TTL_MS)
 
-for (const [name, value] of Object.entries({ PORT, CACHE_DIR, IMAGE_SOURCE_URL, TODO_API_PATH, IMAGE_ROUTE, ROOT_ROUTE, HEALTH_ROUTE, MAX_TODO_LENGTH, CACHE_TTL_MS })) {
-  if (value === undefined || value === '' || (typeof value === 'number' && (!Number.isFinite(value) || value <= 0))) {
+for (const [name, value] of Object.entries({
+  PORT,
+  CACHE_DIR,
+  IMAGE_SOURCE_URL,
+  TODO_API_PATH,
+  IMAGE_ROUTE,
+  ROOT_ROUTE,
+  HEALTH_ROUTE,
+  MAX_TODO_LENGTH,
+  CACHE_TTL_MS
+})) {
+  if (
+    value === undefined ||
+    value === '' ||
+    (typeof value === 'number' && (!Number.isFinite(value) || value <= 0))
+  ) {
     throw new Error(`Missing or invalid required configuration: ${name}`)
   }
 }
@@ -29,14 +43,16 @@ function downloadImage(url, redirectsLeft = 5) {
   return new Promise((resolve, reject) => {
     const client = url.startsWith('https:') ? https : http
 
-    const request = client.get(url, (response) => {
+    const request = client.get(url, response => {
       const status = response.statusCode || 0
 
       if ([301, 302, 303, 307, 308].includes(status) && response.headers.location) {
         response.resume()
+
         if (redirectsLeft <= 0) {
           return reject(new Error('Too many redirects while downloading image'))
         }
+
         const nextUrl = new URL(response.headers.location, url).toString()
         return resolve(downloadImage(nextUrl, redirectsLeft - 1))
       }
@@ -47,10 +63,15 @@ function downloadImage(url, redirectsLeft = 5) {
       }
 
       const chunks = []
-      response.on('data', (chunk) => chunks.push(chunk))
+
+      response.on('data', chunk => chunks.push(chunk))
       response.on('end', () => {
         const image = Buffer.concat(chunks)
-        if (image.length === 0) return reject(new Error('Downloaded image is empty'))
+
+        if (image.length === 0) {
+          return reject(new Error('Downloaded image is empty'))
+        }
+
         resolve(image)
       })
       response.on('error', reject)
@@ -91,6 +112,7 @@ async function saveNewImage() {
   refreshPromise = (async () => {
     const image = await downloadImage(IMAGE_SOURCE_URL)
     const temporaryImagePath = `${IMAGE_PATH}.tmp`
+
     fs.writeFileSync(temporaryImagePath, image)
     fs.renameSync(temporaryImagePath, IMAGE_PATH)
 
@@ -98,6 +120,7 @@ async function saveNewImage() {
       fetchedAt: Date.now(),
       staleServed: false
     }
+
     writeMetadata(metadata)
     console.log(`Cached a new image (${image.length} bytes)`)
     return metadata
@@ -117,24 +140,24 @@ async function getImageForRequest() {
   }
 
   const metadata = readMetadata()
+
   if (!metadata || !Number.isFinite(metadata.fetchedAt)) {
     await saveNewImage()
     return fs.readFileSync(IMAGE_PATH)
   }
 
   const age = Date.now() - metadata.fetchedAt
+
   if (age < CACHE_TTL_MS) {
     return fs.readFileSync(IMAGE_PATH)
   }
 
-  // Once the cache has expired, allow the old image for one final request.
   if (!metadata.staleServed) {
     writeMetadata({ ...metadata, staleServed: true })
     console.log('Serving the expired cached image one final time')
     return fs.readFileSync(IMAGE_PATH)
   }
 
-  // The request after that final stale response fetches and stores a new image.
   await saveNewImage()
   return fs.readFileSync(IMAGE_PATH)
 }
@@ -147,6 +170,7 @@ const page = `<!DOCTYPE html>
     <title>Todo App</title>
     <style>
       * { box-sizing: border-box; }
+
       body {
         margin: 0;
         padding: 42px 20px 28px;
@@ -155,7 +179,12 @@ const page = `<!DOCTYPE html>
         background: #fff;
         text-align: center;
       }
-      h1 { margin: 28px 0 36px; font-size: clamp(2.5rem, 6vw, 3.5rem); }
+
+      h1 {
+        margin: 28px 0 36px;
+        font-size: clamp(2.5rem, 6vw, 3.5rem);
+      }
+
       .random-image {
         display: block;
         width: min(330px, 78vw);
@@ -165,12 +194,14 @@ const page = `<!DOCTYPE html>
         border-radius: 13px;
         box-shadow: 0 5px 16px rgba(0,0,0,.12);
       }
+
       .todo-form {
         display: flex;
         gap: 16px;
         width: min(850px, 92vw);
         margin: 88px auto 48px;
       }
+
       .todo-input {
         flex: 1;
         min-width: 0;
@@ -181,7 +212,11 @@ const page = `<!DOCTYPE html>
         font-size: 1.35rem;
         outline: none;
       }
-      .todo-input:focus { box-shadow: 0 0 0 3px rgba(76,175,80,.15); }
+
+      .todo-input:focus {
+        box-shadow: 0 0 0 3px rgba(76,175,80,.15);
+      }
+
       .send-button {
         min-width: 128px;
         padding: 0 25px;
@@ -192,8 +227,20 @@ const page = `<!DOCTYPE html>
         font-size: 1.35rem;
         cursor: pointer;
       }
-      h2 { margin: 0 0 30px; font-size: 2.3rem; }
-      .todo-list { width: 100%; margin: 0 auto; padding: 0; list-style: none; text-align: left; }
+
+      h2 {
+        margin: 0 0 30px;
+        font-size: 2.3rem;
+      }
+
+      .todo-list {
+        width: 100%;
+        margin: 0 auto;
+        padding: 0;
+        list-style: none;
+        text-align: left;
+      }
+
       .todo-list li {
         margin: 0 0 16px;
         padding: 23px 26px;
@@ -205,13 +252,56 @@ const page = `<!DOCTYPE html>
         color: #111;
         font-size: 1.35rem;
       }
-      footer { margin-top: 42px; color: #666; font-size: 1rem; }
+
+      .break-button {
+        display: block;
+        margin: 48px auto 0;
+        padding: 20px 32px;
+        border: 0;
+        border-radius: 8px;
+        background: #df4f4f;
+        color: #fff;
+        font-size: 1.35rem;
+        cursor: pointer;
+      }
+
+      .break-button:hover {
+        background: #c93e3e;
+      }
+
+      .failure-message {
+        width: min(970px, 90vw);
+        margin: 48px auto;
+        padding: 38px 48px;
+        border: 2px solid #efb1b1;
+        border-radius: 16px;
+        background: #ffebeb;
+        color: #942323;
+      }
+
+      .failure-message h2 {
+        margin: 0 0 28px;
+        font-size: clamp(2.5rem, 5vw, 4rem);
+      }
+
+      .failure-message p {
+        margin: 0;
+        font-size: clamp(1.25rem, 2.2vw, 2rem);
+      }
+
+      footer {
+        margin-top: 42px;
+        color: #666;
+        font-size: 1rem;
+      }
+
       @media (max-width: 600px) {
         body { padding-top: 20px; }
         .todo-form { gap: 8px; margin-top: 55px; }
         .todo-input { height: 58px; font-size: 1rem; }
         .send-button { min-width: 88px; padding: 0 12px; font-size: 1rem; }
         .todo-list li { padding: 20px; font-size: 1.1rem; }
+        .failure-message { padding: 28px 20px; }
       }
     </style>
   </head>
@@ -233,9 +323,24 @@ const page = `<!DOCTYPE html>
     </form>
 
     <p id="todo-message" role="status" aria-live="polite"></p>
-    <button class="break-button" id="break-button" type="button">break the app</button>
     <h2>Todos</h2>
     <ul class="todo-list" id="todo-list"></ul>
+
+    <button class="break-button" id="break-button" type="button">
+      break the app
+    </button>
+
+    <section
+      id="failure-message"
+      class="failure-message"
+      role="alert"
+      aria-live="assertive"
+      hidden
+    >
+      <h2>System Failure</h2>
+      <p>The Todo App is currently unhealthy. Please wait for recovery.</p>
+    </section>
+
     <footer>DevOps with Kubernetes 2026</footer>
 
     <script>
@@ -243,12 +348,14 @@ const page = `<!DOCTYPE html>
       const input = document.getElementById('todo-content')
       const list = document.getElementById('todo-list')
       const message = document.getElementById('todo-message')
+      const breakButton = document.getElementById('break-button')
+      const failureMessage = document.getElementById('failure-message')
       const todoApiPath = ${JSON.stringify(TODO_API_PATH)}
       const maxTodoLength = ${MAX_TODO_LENGTH}
-      const breakButton = document.getElementById('break-button')
 
       function renderTodos(todos) {
         list.replaceChildren()
+
         for (const todo of todos) {
           const item = document.createElement('li')
           item.textContent = todo.content
@@ -258,24 +365,36 @@ const page = `<!DOCTYPE html>
 
       async function loadTodos() {
         const response = await fetch(todoApiPath)
-        if (!response.ok) throw new Error('Could not load todos')
+
+        if (!response.ok) {
+          throw new Error('Could not load todos')
+        }
+
         renderTodos(await response.json())
       }
 
-      form.addEventListener('submit', async (event) => {
+      form.addEventListener('submit', async event => {
         event.preventDefault()
+
         const content = input.value.trim()
+
         if (!content || content.length > maxTodoLength) return
 
         message.textContent = ''
+
         try {
           const response = await fetch(todoApiPath, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ content })
           })
+
           const result = await response.json()
-          if (!response.ok) throw new Error(result.error || 'Could not create todo')
+
+          if (!response.ok) {
+            throw new Error(result.error || 'Could not create todo')
+          }
+
           input.value = ''
           await loadTodos()
         } catch (error) {
@@ -284,15 +403,18 @@ const page = `<!DOCTYPE html>
       })
 
       breakButton.addEventListener('click', async () => {
+        failureMessage.hidden = false
+
         try {
           await fetch(todoApiPath + '/break', { method: 'POST' })
-          message.textContent = 'App marked unhealthy; Kubernetes will restart the backend.'
         } catch (error) {
-        message.textContent = error.message
+          console.error('Could not trigger the failure:', error)
         }
       })
 
-      loadTodos().catch(error => { message.textContent = error.message })
+      loadTodos().catch(error => {
+        message.textContent = error.message
+      })
     </script>
   </body>
 </html>`
@@ -306,11 +428,13 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && req.url === IMAGE_ROUTE) {
     try {
       const image = await getImageForRequest()
+
       res.writeHead(200, {
         'Content-Type': 'image/jpeg',
         'Content-Length': image.length,
         'Cache-Control': 'no-store'
       })
+
       return res.end(image)
     } catch (error) {
       console.error('Unable to get image:', error.message)
