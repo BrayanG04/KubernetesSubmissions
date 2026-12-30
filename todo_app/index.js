@@ -272,8 +272,14 @@ const page = `<!DOCTYPE html>
         text-decoration: line-through;
       }
 
-      .done-button {
+      .todo-actions {
+        display: flex;
         flex: 0 0 auto;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .done-button {
         padding: 12px 20px;
         border: 0;
         border-radius: 7px;
@@ -287,15 +293,31 @@ const page = `<!DOCTYPE html>
         background: #125ca1;
       }
 
-      .done-button:disabled {
+      .done-button:disabled,
+      .delete-button:disabled {
         opacity: .65;
         cursor: wait;
       }
 
       .done-label {
-        flex: 0 0 auto;
         color: #2e7d32;
         font-weight: bold;
+      }
+
+      .delete-button {
+        width: 38px;
+        height: 38px;
+        border: 0;
+        border-radius: 50%;
+        background: #df4f4f;
+        color: white;
+        font-size: 1.5rem;
+        line-height: 1;
+        cursor: pointer;
+      }
+
+      .delete-button:hover {
+        background: #c93e3e;
       }
 
       .break-button {
@@ -346,7 +368,9 @@ const page = `<!DOCTYPE html>
         .todo-input { height: 58px; font-size: 1rem; }
         .send-button { min-width: 88px; padding: 0 12px; font-size: 1rem; }
         .todo-list li { padding: 16px; font-size: 1.1rem; }
+        .todo-actions { gap: 6px; }
         .done-button { padding: 10px 12px; font-size: .9rem; }
+        .delete-button { width: 32px; height: 32px; font-size: 1.2rem; }
         .failure-message { padding: 28px 20px; }
       }
     </style>
@@ -411,11 +435,14 @@ const page = `<!DOCTYPE html>
           content.textContent = todo.content
           item.appendChild(content)
 
+          const actions = document.createElement('div')
+          actions.className = 'todo-actions'
+
           if (todo.done) {
             const doneLabel = document.createElement('span')
             doneLabel.className = 'done-label'
             doneLabel.textContent = 'Done'
-            item.appendChild(doneLabel)
+            actions.appendChild(doneLabel)
           } else {
             const doneButton = document.createElement('button')
             doneButton.className = 'done-button'
@@ -449,9 +476,40 @@ const page = `<!DOCTYPE html>
               }
             })
 
-            item.appendChild(doneButton)
+            actions.appendChild(doneButton)
           }
 
+          const deleteButton = document.createElement('button')
+          deleteButton.className = 'delete-button'
+          deleteButton.type = 'button'
+          deleteButton.textContent = '×'
+          deleteButton.setAttribute('aria-label', 'Delete todo')
+
+          deleteButton.addEventListener('click', async () => {
+            deleteButton.disabled = true
+            message.textContent = ''
+
+            try {
+              const response = await fetch(
+                todoApiPath + '/' + encodeURIComponent(todo.id),
+                { method: 'DELETE' }
+              )
+
+              const result = await response.json()
+
+              if (!response.ok) {
+                throw new Error(result.error || 'Could not delete todo')
+              }
+
+              await loadTodos()
+            } catch (error) {
+              message.textContent = error.message
+              deleteButton.disabled = false
+            }
+          })
+
+          actions.appendChild(deleteButton)
+          item.appendChild(actions)
           list.appendChild(item)
         }
       }

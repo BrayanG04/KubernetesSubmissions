@@ -26,12 +26,13 @@ async function sendToWebhook(event) {
     throw new Error('NATS message has no valid todo')
   }
 
-  const action = event.action === 'created' ? 'created' : 'updated'
-  const doneStatus = todo.done ? 'done' : 'not done'
+  if (!['created', 'updated', 'deleted'].includes(event.action)) {
+    throw new Error(`Unknown todo event: ${event.action}`)
+  }
 
   const payload = {
     user: 'bot',
-    message: `Todo ${action}: ${todo.content} (id ${todo.id}, ${doneStatus})`
+    message: `Todo ${event.action}: ${todo.content} (id ${todo.id})`
   }
 
   const response = await fetch(WEBHOOK_URL, {

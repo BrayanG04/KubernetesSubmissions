@@ -146,7 +146,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') {
     res.writeHead(204, {
       'Access-Control-Allow-Origin': CORS_ORIGIN,
-      'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type'
     })
     return res.end()
@@ -228,10 +228,11 @@ const server = http.createServer(async (req, res) => {
   }
 
   const todoItemPrefix = `${TODO_PATH}/`
+  const isTodoItemPath = requestUrl.pathname.startsWith(todoItemPrefix)
 
   if (
-    req.method === 'PUT' &&
-    requestUrl.pathname.startsWith(todoItemPrefix)
+    isTodoItemPath &&
+    (req.method === 'PUT' || req.method === 'DELETE')
   ) {
     const idText = requestUrl.pathname.slice(todoItemPrefix.length)
 
@@ -240,30 +241,44 @@ const server = http.createServer(async (req, res) => {
     }
 
     try {
-      const body = await readRequestBody(req)
-      const data = JSON.parse(body)
+      if (req.method === 'PUT') {
+        const body = await readRequestBody(req)
+        const data = JSON.parse(body)
 
-      if (typeof data.done !== 'boolean') {
-        return sendJson(res, 400, { error: 'Todo done must be a boolean' })
+        if (typeof data.done !== 'boolean') {
+          return sendJson(res, 400, { error: 'Todo done must be a boolean' })
+        }
+
+        const result = await pool.query(
+          'UPDATE todos SET done = $1 WHERE id = $2 RETURNING id, content, done',
+          [data.done, Number(idText)]
+        )
+
+        if (result.rowCount === 0) {
+          return sendJson(res, 404, { error: 'Todo not found' })
+        }
+
+        await publishTodoEvent('updated', result.rows[0])
+        return sendJson(res, 200, result.rows[0])
       }
 
       const result = await pool.query(
-        'UPDATE todos SET done = $1 WHERE id = $2 RETURNING id, content, done',
-        [data.done, Number(idText)]
+        'DELETE FROM todos WHERE id = $1 RETURNING id, content, done',
+        [Number(idText)]
       )
 
       if (result.rowCount === 0) {
         return sendJson(res, 404, { error: 'Todo not found' })
       }
 
-      await publishTodoEvent('updated', result.rows[0])
+      await publishTodoEvent('deleted', result.rows[0])
       return sendJson(res, 200, result.rows[0])
     } catch (error) {
       if (error instanceof SyntaxError) {
         return sendJson(res, 400, { error: 'Invalid JSON request body' })
       }
 
-      console.error('Failed to update todo:', error)
+      console.error(`Failed to ${req.method.toLowerCase()} todo:`, error)
       return sendJson(res, 500, { error: 'Could not update todo' })
     }
   }

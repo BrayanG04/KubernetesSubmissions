@@ -19,7 +19,7 @@ spec:
         fsGroup: 1000
       containers:
         - name: todo-app
-          image: europe-north1-docker.pkg.dev/kubernetes-519121/dwk-images/todo-app:4.5-ui
+          image: europe-north1-docker.pkg.dev/kubernetes-519121/dwk-images/todo-app:4.6-delete
           imagePullPolicy: IfNotPresent
           envFrom:
             - configMapRef:
