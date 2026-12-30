@@ -4,7 +4,10 @@ on:
   push:
     branches:
       - "**"
-
+    paths:
+      - "dwk-environments/**"
+      - ".github/workflows/main.yaml"
+      
 permissions:
   contents: read
   id-token: write

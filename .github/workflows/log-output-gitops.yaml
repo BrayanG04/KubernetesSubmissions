@@ -1,0 +1,73 @@
+name: Build and publish Log output
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "log_output/**"
+      - ".github/workflows/log-output-gitops.yaml"
+
+permissions:
+  contents: write
+  id-token: write
+
+env:
+  PROJECT_ID: ${{ secrets.GKE_PROJECT }}
+  REGISTRY: europe-north1-docker.pkg.dev
+  REPOSITORY: dwk-images
+  GENERATOR_IMAGE: log-generator
+  READER_IMAGE: log-reader
+
+jobs:
+  build-publish-release:
+    name: Build, publish and update Kustomize
+    runs-on: ubuntu-latest
+    environment: GKE_PROJECT
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ secrets.WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.SERVICE_ACCOUNT }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v3
+
+      - name: Configure Docker
+        run: gcloud --quiet auth configure-docker "$REGISTRY"
+
+      - name: Build and publish log-generator
+        env:
+          IMAGE_TAG: ${{ env.REGISTRY }}/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/${{ env.GENERATOR_IMAGE }}:${{ github.sha }}
+        run: |
+          docker build --tag "$IMAGE_TAG" ./log_output/generator
+          docker push "$IMAGE_TAG"
+
+      - name: Build and publish log-reader
+        env:
+          IMAGE_TAG: ${{ env.REGISTRY }}/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/${{ env.READER_IMAGE }}:${{ github.sha }}
+        run: |
+          docker build --tag "$IMAGE_TAG" ./log_output/reader
+          docker push "$IMAGE_TAG"
+
+      - name: Set up Kustomize
+        uses: imranismail/setup-kustomize@v3
+
+      - name: Update image tags
+        working-directory: log_output
+        run: |
+          kustomize edit set image \
+            "$REGISTRY/$PROJECT_ID/$REPOSITORY/$GENERATOR_IMAGE=$REGISTRY/$PROJECT_ID/$REPOSITORY/$GENERATOR_IMAGE:$GITHUB_SHA" \
+            "$REGISTRY/$PROJECT_ID/$REPOSITORY/$READER_IMAGE=$REGISTRY/$PROJECT_ID/$REPOSITORY/$READER_IMAGE:$GITHUB_SHA"
+          kustomize build .
+
+      - name: Commit Kustomize image updates
+        uses: EndBug/add-and-commit@v10
+        with:
+          add: "log_output/kustomization.yaml"
+          message: "Release Log output ${{ github.sha }}"
