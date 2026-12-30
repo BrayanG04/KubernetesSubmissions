@@ -1,0 +1,89 @@
+name: Deploy Project to production
+
+on:
+  push:
+    tags:
+      - "4.*"
+
+permissions:
+  contents: write
+  id-token: write
+
+env:
+  PROJECT_ID: ${{ secrets.GKE_PROJECT }}
+  REGISTRY: europe-north1-docker.pkg.dev
+  REPOSITORY: dwk-images
+
+jobs:
+  build-and-release-production:
+    name: Build release and update production
+    runs-on: ubuntu-latest
+    environment: GKE_PROJECT
+
+    steps:
+      - name: Checkout tagged source
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.ref_name }}
+          path: release-source
+
+      - name: Checkout main configuration
+        uses: actions/checkout@v6
+        with:
+          ref: main
+          path: gitops
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ secrets.WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.SERVICE_ACCOUNT }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v3
+
+      - name: Configure Docker
+        run: gcloud --quiet auth configure-docker "$REGISTRY"
+
+      - name: Build and publish todo-app
+        env:
+          IMAGE_TAG: ${{ env.REGISTRY }}/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/todo-app:${{ github.sha }}
+        run: |
+          docker build --tag "$IMAGE_TAG" ./release-source/todo_app
+          docker push "$IMAGE_TAG"
+
+      - name: Build and publish todo-backend
+        env:
+          IMAGE_TAG: ${{ env.REGISTRY }}/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/todo-backend:${{ github.sha }}
+        run: |
+          docker build --tag "$IMAGE_TAG" ./release-source/todo_backend
+          docker push "$IMAGE_TAG"
+
+      - name: Build and publish todo-broadcaster
+        env:
+          IMAGE_TAG: ${{ env.REGISTRY }}/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/todo-broadcaster:${{ github.sha }}
+        run: |
+          docker build --tag "$IMAGE_TAG" ./release-source/todo_broadcaster
+          docker push "$IMAGE_TAG"
+
+      - name: Set up Kustomize
+        uses: imranismail/setup-kustomize@v3
+
+      - name: Update production image tags
+        working-directory: gitops/overlays/production
+        run: |
+          kustomize edit set image \
+            "$REGISTRY/$PROJECT_ID/$REPOSITORY/todo-app=$REGISTRY/$PROJECT_ID/$REPOSITORY/todo-app:$GITHUB_SHA" \
+            "$REGISTRY/$PROJECT_ID/$REPOSITORY/todo-backend=$REGISTRY/$PROJECT_ID/$REPOSITORY/todo-backend:$GITHUB_SHA" \
+            "$REGISTRY/$PROJECT_ID/$REPOSITORY/todo-broadcaster=$REGISTRY/$PROJECT_ID/$REPOSITORY/todo-broadcaster:$GITHUB_SHA"
+          kustomize build .
+
+      - name: Commit and push production image tags
+        working-directory: gitops
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add overlays/production/kustomization.yaml
+          git commit -m "Deploy production $GITHUB_REF_NAME"
+          git pull --rebase origin main
+          git push origin HEAD:main

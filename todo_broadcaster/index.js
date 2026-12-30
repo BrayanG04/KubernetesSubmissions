@@ -3,36 +3,50 @@ const { connect, StringCodec } = require('nats')
 const NATS_URL = process.env.NATS_URL
 const NATS_SUBJECT = process.env.NATS_SUBJECT
 const NATS_QUEUE_GROUP = process.env.NATS_QUEUE_GROUP
+const BROADCASTER_MODE = process.env.BROADCASTER_MODE || 'webhook'
 const WEBHOOK_URL = process.env.WEBHOOK_URL
 const stringCodec = StringCodec()
 
 for (const [name, value] of Object.entries({
   NATS_URL,
   NATS_SUBJECT,
-  NATS_QUEUE_GROUP,
-  WEBHOOK_URL
+  NATS_QUEUE_GROUP
 })) {
   if (!value) {
     throw new Error(`Missing required configuration: ${name}`)
   }
 }
 
-new URL(WEBHOOK_URL)
+if (!['log', 'webhook'].includes(BROADCASTER_MODE)) {
+  throw new Error(`Unsupported BROADCASTER_MODE: ${BROADCASTER_MODE}`)
+}
 
-async function sendToWebhook(event) {
-  const todo = event.todo
+if (BROADCASTER_MODE === 'webhook') {
+  if (!WEBHOOK_URL) {
+    throw new Error('WEBHOOK_URL is required in webhook mode')
+  }
 
-  if (!todo || typeof todo.content !== 'string') {
+  new URL(WEBHOOK_URL)
+}
+
+function validateEvent(event) {
+  if (
+    !event.todo ||
+    typeof event.todo.id !== 'number' ||
+    typeof event.todo.content !== 'string'
+  ) {
     throw new Error('NATS message has no valid todo')
   }
 
   if (!['created', 'updated', 'deleted'].includes(event.action)) {
     throw new Error(`Unknown todo event: ${event.action}`)
   }
+}
 
+async function sendToWebhook(event) {
   const payload = {
     user: 'bot',
-    message: `Todo ${event.action}: ${todo.content} (id ${todo.id})`
+    message: `Todo ${event.action}: ${event.todo.content} (id ${event.todo.id})`
   }
 
   const response = await fetch(WEBHOOK_URL, {
@@ -59,18 +73,26 @@ async function main() {
   })
 
   console.log(
-    `Listening on ${NATS_SUBJECT} in queue group ${NATS_QUEUE_GROUP}`
+    `Listening on ${NATS_SUBJECT} in queue group ${NATS_QUEUE_GROUP} mode=${BROADCASTER_MODE}`
   )
 
   for await (const message of subscription) {
     try {
       const event = JSON.parse(stringCodec.decode(message.data))
-      await sendToWebhook(event)
-      console.log(
-        `[BROADCAST_SENT] action=${event.action} todoId=${event.todo.id}`
-      )
+      validateEvent(event)
+
+      if (BROADCASTER_MODE === 'log') {
+        console.log(
+          `[BROADCAST_LOGGED] action=${event.action} todoId=${event.todo.id} content=${JSON.stringify(event.todo.content)}`
+        )
+      } else {
+        await sendToWebhook(event)
+        console.log(
+          `[BROADCAST_SENT] action=${event.action} todoId=${event.todo.id}`
+        )
+      }
     } catch (error) {
-      console.error('Could not forward NATS message:', error.message)
+      console.error('Could not process NATS message:', error.message)
     }
   }
 }

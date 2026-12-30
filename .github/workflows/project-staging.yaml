@@ -1,0 +1,76 @@
+name: Deploy Project to staging
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+  id-token: write
+
+env:
+  PROJECT_ID: ${{ secrets.GKE_PROJECT }}
+  REGISTRY: europe-north1-docker.pkg.dev
+  REPOSITORY: dwk-images
+
+jobs:
+  build-and-release-staging:
+    name: Build images and update staging
+    runs-on: ubuntu-latest
+    environment: GKE_PROJECT
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ secrets.WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.SERVICE_ACCOUNT }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v3
+
+      - name: Configure Docker
+        run: gcloud --quiet auth configure-docker "$REGISTRY"
+
+      - name: Build and publish todo-app
+        env:
+          IMAGE_TAG: ${{ env.REGISTRY }}/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/todo-app:${{ github.sha }}
+        run: |
+          docker build --tag "$IMAGE_TAG" ./todo_app
+          docker push "$IMAGE_TAG"
+
+      - name: Build and publish todo-backend
+        env:
+          IMAGE_TAG: ${{ env.REGISTRY }}/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/todo-backend:${{ github.sha }}
+        run: |
+          docker build --tag "$IMAGE_TAG" ./todo_backend
+          docker push "$IMAGE_TAG"
+
+      - name: Build and publish todo-broadcaster
+        env:
+          IMAGE_TAG: ${{ env.REGISTRY }}/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/todo-broadcaster:${{ github.sha }}
+        run: |
+          docker build --tag "$IMAGE_TAG" ./todo_broadcaster
+          docker push "$IMAGE_TAG"
+
+      - name: Set up Kustomize
+        uses: imranismail/setup-kustomize@v3
+
+      - name: Update staging image tags
+        working-directory: overlays/staging
+        run: |
+          kustomize edit set image \
+            "$REGISTRY/$PROJECT_ID/$REPOSITORY/todo-app=$REGISTRY/$PROJECT_ID/$REPOSITORY/todo-app:$GITHUB_SHA" \
+            "$REGISTRY/$PROJECT_ID/$REPOSITORY/todo-backend=$REGISTRY/$PROJECT_ID/$REPOSITORY/todo-backend:$GITHUB_SHA" \
+            "$REGISTRY/$PROJECT_ID/$REPOSITORY/todo-broadcaster=$REGISTRY/$PROJECT_ID/$REPOSITORY/todo-broadcaster:$GITHUB_SHA"
+          kustomize build .
+
+      - name: Commit staging image tags
+        uses: EndBug/add-and-commit@v10
+        with:
+          add: "overlays/staging/kustomization.yaml"
+          message: "Deploy staging ${{ github.sha }}"
