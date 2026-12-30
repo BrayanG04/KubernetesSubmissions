@@ -5,6 +5,10 @@ on:
     tags:
       - "4.*"
 
+concurrency:
+  group: main-kustomization-writes
+  queue: max
+
 permissions:
   contents: write
   id-token: write

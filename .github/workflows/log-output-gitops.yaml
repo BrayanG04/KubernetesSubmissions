@@ -8,6 +8,10 @@ on:
       - "log_output/**"
       - ".github/workflows/log-output-gitops.yaml"
 
+concurrency:
+  group: main-kustomization-writes
+  queue: max
+
 permissions:
   contents: write
   id-token: write
