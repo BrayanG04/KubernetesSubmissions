@@ -38,3 +38,16 @@ Exercises for the DevOps with Kubernetes course (University of Helsinki).
 - [3.6.](https://github.com/BrayanG04/KubernetesSubmissions/tree/3.6/dwk-environments)
 - [3.7.](https://github.com/BrayanG04/KubernetesSubmissions/tree/3.7/dwk-environments)
 - [3.8.](https://github.com/BrayanG04/KubernetesSubmissions/tree/3.8/.github/workflows)
+
+## 3.9. DBaaS vs DIY PostgreSQL
+
+| Area | PostgreSQL on GKE with PVCs (DIY) | Google Cloud SQL (DBaaS) |
+|---|---|---|
+| Initial setup | Requires a PostgreSQL image, Kubernetes manifests, a PersistentVolumeClaim, Secrets, and service configuration. The cluster provisions and attaches storage, but the database still needs to be deployed and configured. | Requires creating a Cloud SQL instance, configuring users and databases, and connecting the application with suitable credentials and network access. The database server itself does not need to be deployed in Kubernetes. |
+| Costs | Uses GKE nodes and persistent disk storage. It can be less expensive for a small, simple setup, but the cluster must remain available and operational work takes time. High availability and backups add more resources and configuration. | Billed separately for the managed database instance, storage, and backups. The cost is usually higher than a minimal DIY database, but includes managed database operations. |
+| Maintenance | The team is responsible for PostgreSQL upgrades, configuration, monitoring, recovery, and handling pod or node failures. A PVC preserves data across pod restarts, but it does not make the database highly available by itself. | Google manages the database infrastructure, routine maintenance options, and many failure-recovery tasks. The application team still manages schema changes, users, access, and database performance. |
+| Backups and recovery | Backups must be designed and operated by the team, for example with PostgreSQL tools or scheduled backup jobs. PVC snapshots may help, but require separate setup and a tested restore process. | Automated backups and point-in-time recovery can be configured through Cloud SQL. Restoring is generally simpler to operate, although retention and backup storage affect cost. |
+
+DIY PostgreSQL provides more control and can suit learning or workloads where the team is ready to operate the database. Cloud SQL reduces database administration work and provides managed backup and recovery features, at an additional service cost. The right choice depends on the required availability, recovery targets, budget, and the team's capacity to maintain PostgreSQL.
+
+- [3.9.](https://github.com/BrayanG04/KubernetesSubmissions/tree/3.9/README.md)
