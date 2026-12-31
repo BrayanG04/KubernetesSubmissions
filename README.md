@@ -4,7 +4,7 @@ Exercises for the DevOps with Kubernetes course (University of Helsinki).
 
 ## Exercises
 
-###Chapter 2
+### Chapter 2
 - [1.1.](https://github.com/BrayanG04/KubernetesSubmissions/tree/1.1/log_output)
 - [1.2.](https://github.com/BrayanG04/KubernetesSubmissions/tree/1.2/todo_app)
 - [1.3.](https://github.com/BrayanG04/KubernetesSubmissions/tree/1.3/log_output)
@@ -19,7 +19,7 @@ Exercises for the DevOps with Kubernetes course (University of Helsinki).
 - [1.12.](https://github.com/BrayanG04/KubernetesSubmissions/tree/1.12/todo_app)
 - [1.13.](https://github.com/BrayanG04/KubernetesSubmissions/tree/1.13/todo_app)
 
-###Chapter 3
+### Chapter 3
 
 - [2.1.](https://github.com/BrayanG04/KubernetesSubmissions/tree/2.1/ping_pong)
 - [2.2.](https://github.com/BrayanG04/KubernetesSubmissions/tree/2.2/todo_backend)
@@ -31,7 +31,7 @@ Exercises for the DevOps with Kubernetes course (University of Helsinki).
 - [2.8.](https://github.com/BrayanG04/KubernetesSubmissions/tree/2.8/todo_backend)
 - [2.9.](https://github.com/BrayanG04/KubernetesSubmissions/tree/2.9/todo_backend)
 
-###Chapter 4
+### Chapter 4
 
 - [3.1.](https://github.com/BrayanG04/KubernetesSubmissions/tree/3.1/ping_pong)
 - [3.2.](https://github.com/BrayanG04/KubernetesSubmissions/tree/3.2/log_output)
@@ -54,7 +54,7 @@ Exercises for the DevOps with Kubernetes course (University of Helsinki).
 DIY PostgreSQL provides more control and can suit learning or workloads where the team is ready to operate the database. Cloud SQL reduces database administration work and provides managed backup and recovery features, at an additional service cost. The right choice depends on the required availability, recovery targets, budget, and the team's capacity to maintain PostgreSQL.
 
 
-###Chapter 4
+### Chapter 4
 
 - [3.9.](https://github.com/BrayanG04/KubernetesSubmissions/tree/3.9/README.md)
 - [3.10.](https://github.com/BrayanG04/KubernetesSubmissions/tree/3.10/todo_backend)
@@ -62,7 +62,7 @@ DIY PostgreSQL provides more control and can suit learning or workloads where th
 - [3.12.](https://github.com/BrayanG04/KubernetesSubmissions/tree/3.12/todo_backend)
 ![Log de creación de un todo](screenshots/3.12-todo-created.png)
 
-###Chapter 5
+### Chapter 5
 
 - [4.1.](https://github.com/BrayanG04/KubernetesSubmissions/tree/4.1/ping_pong)
 - [4.2.](https://github.com/BrayanG04/KubernetesSubmissions/tree/4.2/todo_app)
@@ -75,7 +75,7 @@ DIY PostgreSQL provides more control and can suit learning or workloads where th
 - [4.9.](https://github.com/BrayanG04/KubernetesSubmissions/tree/4.9/overlays)
 - [4.10.](https://github.com/BrayanG04/KubernetesSubmissions/tree/4.10/overlays)
 
-###Chapter 6
+### Chapter 6
 
 - [5.1.](https://github.com/BrayanG04/KubernetesSubmissions/tree/5.1)
 - [5.2.](https://github.com/BrayanG04/KubernetesSubmissions/tree/5.2/)
